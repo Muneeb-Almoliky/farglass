@@ -188,10 +188,7 @@ export function App() {
       if (!liveRef.current) return;
       setStatusFps(`${renderer.takeFrameCount()} fps`);
 
-      // Where the delay is. `net` is how far the device-to-laptop path has
-      // fallen behind since the session started: flat is healthy, climbing
-      // means the link can't carry the current bitrate. `a/v` is how far
-      // audio trails video.
+      // See DecoderStats and AudioStats for what these numbers mean.
       const video = renderer.stats();
       const { backlog, starves } = audio.stats();
       setStatusLag(
@@ -280,10 +277,14 @@ export function App() {
     refreshDevices();
   };
 
-  const forgetDevice = async (serial: string) => {
-    log(`disconnecting ${serial}…`);
-    const res = await bridge.disconnectDevice(serial);
-    log(res.ok ? `disconnected ${serial}` : `disconnect failed: ${res.error}`);
+  // One phone can be connected over several network transports at once, and
+  // forgetting only one of them leaves it in the list.
+  const forgetDevice = async (serials: string[]) => {
+    for (const serial of serials) {
+      log(`disconnecting ${serial}…`);
+      const res = await bridge.disconnectDevice(serial);
+      log(res.ok ? `disconnected ${serial}` : `disconnect failed: ${res.error}`);
+    }
     refreshDevices();
   };
 

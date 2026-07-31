@@ -1,4 +1,4 @@
-import type { Device } from "../../shared/ipc";
+import { isNetworkSerial, type Device } from "../../shared/ipc";
 import shared from "../styles/shared.module.css";
 import styles from "./DeviceList.module.css";
 
@@ -8,7 +8,7 @@ interface DeviceListProps {
   selected: string | null;
   live: string | null;
   onSelect(serial: string): void;
-  onForget(serial: string): void;
+  onForget(serials: string[]): void;
 }
 
 export function DeviceList({ devices, error, selected, live, onSelect, onForget }: DeviceListProps) {
@@ -26,8 +26,8 @@ export function DeviceList({ devices, error, selected, live, onSelect, onForget 
         <DeviceEntry
           key={device.serial}
           device={device}
-          selected={device.serial === selected}
-          mirroring={device.serial === live}
+          selected={selected !== null && device.serials.includes(selected)}
+          mirroring={live !== null && device.serials.includes(live)}
           onSelect={onSelect}
           onForget={onForget}
         />
@@ -41,12 +41,17 @@ interface DeviceEntryProps {
   selected: boolean;
   mirroring: boolean;
   onSelect(serial: string): void;
-  onForget(serial: string): void;
+  onForget(serials: string[]): void;
 }
 
 function DeviceEntry({ device, selected, mirroring, onSelect, onForget }: DeviceEntryProps) {
   const usable = device.state === "device";
-  const isNetwork = device.serial.includes(":"); // ip:port, as opposed to a USB hardware serial
+  const network = device.serials.filter(isNetworkSerial);
+  const overUsb = device.serials.some((s) => !isNetworkSerial(s));
+
+  // How the phone is reachable. Also explains the ✕, which only appears when
+  // there is a network transport to disconnect.
+  const link = overUsb && network.length > 0 ? "USB + Wi-Fi" : overUsb ? "USB" : "Wi-Fi";
 
   const title = !usable
     ? (device.state === "unauthorized" ? "Accept the USB debugging prompt on the phone" : undefined)
@@ -64,22 +69,22 @@ function DeviceEntry({ device, selected, mirroring, onSelect, onForget }: Device
     >
       <div className={styles.nameRow}>
         <span className={styles.name}>{device.model || device.serial}</span>
-        {isNetwork && (
+        {network.length > 0 && (
           <button
             className={`${shared.mini} ${styles.forget}`}
-            title="Forget this Wi-Fi device"
+            title={`Forget ${network.join(", ")}`}
             onClick={(e) => {
               e.stopPropagation();
-              onForget(device.serial);
+              onForget(network);
             }}
           >
             ✕
           </button>
         )}
       </div>
-      <div className={styles.detail}>
+      <div className={styles.detail} title={device.serials.join("\n")}>
         <span className={`${styles.dot} ${dotState ?? ""}`} />
-        {device.serial} · {mirroring ? "mirroring" : device.state}
+        {link} · {mirroring ? "mirroring" : device.state}
       </div>
     </li>
   );

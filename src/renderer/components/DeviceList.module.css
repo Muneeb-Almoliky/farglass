@@ -48,7 +48,10 @@
   font-weight: 600;
 }
 
+/* The button and the row behind it are both --panel2, so the hairline is the
+   only thing separating them and needs the stronger one. */
 .forget {
+  border-color: var(--border-strong);
   opacity: 0.5;
   padding: 1px 6px;
   line-height: 1.4;

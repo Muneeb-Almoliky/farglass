@@ -74,8 +74,7 @@ export class AudioPlayer {
     this.#nextTime = advance(plan.startAt, buffer.duration, plan.rate);
   }
 
-  // Drops everything queued but not yet heard, so the timeline can be moved
-  // without leaving sources playing across the seam.
+  // See the file header: this is what keeps a reset from overlapping audio.
   #stopScheduled(): void {
     for (const source of this.#scheduled) {
       source.onended = null;

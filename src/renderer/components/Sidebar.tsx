@@ -17,7 +17,7 @@ interface SidebarProps {
   onQualityChange(quality: Quality): void;
   onRefresh(): void;
   onSelect(serial: string): void;
-  onForget(serial: string): void;
+  onForget(serials: string[]): void;
   onEnableWifi(): void;
   onConnectManual(addr: string): void;
   onOpenPair(): void;

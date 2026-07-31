@@ -10,8 +10,7 @@ import type { VideoPacket } from "../../shared/ipc";
 
 export interface DecoderStats {
   // Milliseconds of delay the device-to-laptop path has accumulated since the
-  // session started. Flat means the link is keeping up; climbing means it is
-  // not, and no amount of client-side buffering will fix that.
+  // session started. Flat means the link is keeping up, climbing means it is not.
   arrivalLagMs: number;
   // Packets handed to the decoder but not yet decoded. Climbing means the
   // decoder is the bottleneck, which is a local problem.

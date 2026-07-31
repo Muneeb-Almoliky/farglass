@@ -2,9 +2,24 @@
 // renderer.
 
 export interface Device {
+  // The transport to run a session over. USB when the phone is reachable both
+  // ways, since it is the faster path.
   serial: string;
+  // Every adb transport reaching this one phone. adb lists a device once per
+  // transport, so a phone on USB and Wi-Fi at once appears twice; those rows
+  // are merged into a single entry.
+  serials: string[];
   state: string;
   model: string;
+}
+
+// adb identifies network devices two ways, and both can be disconnected:
+//   10.44.192.221:5555                            from `adb connect`
+//   adb-R5CT30ABCDE-Xyz._adb-tls-connect._tcp     auto-connected over mDNS
+// A USB device is a bare hardware serial and has no disconnect at all; it goes
+// away when the cable does.
+export function isNetworkSerial(serial: string): boolean {
+  return serial.includes(":") || serial.includes("_adb-tls-") || serial.endsWith("._tcp");
 }
 
 export interface SessionOptions {

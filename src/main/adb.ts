@@ -2,7 +2,9 @@ import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import type { Device } from "../shared/ipc";
-import { parseDevices, parseMdnsServices, parseWifiIp, type MdnsService } from "./adb-parse";
+import {
+  mergeDevices, parseDevices, parseMdnsServices, parseWifiIp, redactSecret, type MdnsService,
+} from "./adb-parse";
 import { vendorPath } from "./paths";
 
 export type { MdnsService };
@@ -23,18 +25,26 @@ interface RunResult {
 
 export class Adb {
   readonly bin: string;
+  // adb serial -> the phone's hardware serial. A transport's hardware serial
+  // never changes, so this is read once per transport rather than every poll.
+  private readonly hardwareIds = new Map<string, string>();
 
   constructor() {
     this.bin = resolveAdbPath();
   }
 
-  run(args: string[], { timeout = 15000 }: { timeout?: number } = {}): Promise<RunResult> {
+  // `secret` is an argument that must not reach the log; see redactSecret.
+  run(
+    args: string[],
+    { timeout = 15000, secret }: { timeout?: number; secret?: string } = {},
+  ): Promise<RunResult> {
     return new Promise((resolve, reject) => {
       execFile(this.bin, args, { timeout, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
         if (err && (err as NodeJS.ErrnoException).code === "ENOENT") {
           reject(new Error("adb not found. Run `npm run setup` first."));
         } else if (err) {
-          reject(new Error(`adb ${args.join(" ")}: ${stderr.trim() || err.message}`));
+          const detail = `adb ${args.join(" ")}: ${stderr.trim() || err.message}`;
+          reject(new Error(redactSecret(detail, secret)));
         } else {
           resolve({ stdout, stderr });
         }
@@ -47,9 +57,37 @@ export class Adb {
     return spawn(this.bin, ["-s", serial, "shell", ...shellArgs]);
   }
 
+  // The hardware serial behind one transport, or null if it can't be asked
+  // (unauthorized, offline, no shell). Callers treat null as "don't merge".
+  private async hardwareId(serial: string): Promise<string | null> {
+    const cached = this.hardwareIds.get(serial);
+    if (cached) return cached;
+    try {
+      const { stdout } = await this.run(
+        ["-s", serial, "shell", "getprop", "ro.serialno"],
+        { timeout: 5000 },
+      );
+      const id = stdout.trim();
+      if (!id) return null;
+      this.hardwareIds.set(serial, id);
+      return id;
+    } catch {
+      return null;
+    }
+  }
+
   async devices(): Promise<Device[]> {
     const { stdout } = await this.run(["devices", "-l"]);
-    return parseDevices(stdout);
+    const raw = parseDevices(stdout);
+
+    for (const key of this.hardwareIds.keys()) {
+      if (!raw.some((d) => d.serial === key)) this.hardwareIds.delete(key);
+    }
+
+    const ids = await Promise.all(
+      raw.map((d) => (d.state === "device" ? this.hardwareId(d.serial) : null)),
+    );
+    return mergeDevices(raw, ids);
   }
 
   async push(serial: string, local: string, remote: string): Promise<void> {
@@ -105,8 +143,10 @@ export class Adb {
   }
 
   async pair(hostPort: string, code: string): Promise<string> {
-    const { stdout } = await this.run(["pair", hostPort, code], { timeout: 20000 });
-    if (!/successfully paired/i.test(stdout)) throw new Error(stdout.trim() || "pairing failed");
-    return stdout.trim();
+    const { stdout } = await this.run(["pair", hostPort, code], { timeout: 20000, secret: code });
+    if (!/successfully paired/i.test(stdout)) {
+      throw new Error(redactSecret(stdout.trim(), code) || "pairing failed");
+    }
+    return redactSecret(stdout.trim(), code);
   }
 }

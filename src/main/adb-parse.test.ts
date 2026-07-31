@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parseDevices, parseMdnsServices, parseWifiIp } from "./adb-parse";
+import {
+  mergeDevices, parseDevices, parseMdnsServices, parseWifiIp, redactSecret,
+} from "./adb-parse";
 
 describe("parseDevices", () => {
   it("reads serial, state and model", () => {
@@ -72,5 +74,72 @@ describe("parseWifiIp", () => {
 
   it("returns null when there is no route", () => {
     expect(parseWifiIp("")).toBeNull();
+  });
+});
+
+describe("mergeDevices", () => {
+  const usb = { serial: "R5CT30ABCDE", state: "device", model: "Pixel 7" };
+  const wifi = { serial: "192.168.1.20:5555", state: "device", model: "Pixel 7" };
+  const mdns = {
+    serial: "adb-R5CT30ABCDE-fGY8pP._adb-tls-connect._tcp",
+    state: "device",
+    model: "Pixel 7",
+  };
+
+  // The case that put the same phone in the list twice: an `adb connect` and
+  // adb's own mDNS auto-connect both reaching one device.
+  it("merges transports that report the same hardware serial", () => {
+    const merged = mergeDevices([wifi, mdns], ["R5CT30ABCDE", "R5CT30ABCDE"]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].serials).toEqual([wifi.serial, mdns.serial]);
+  });
+
+  it("prefers USB as the transport to run a session over", () => {
+    const merged = mergeDevices([wifi, usb], ["R5CT30ABCDE", "R5CT30ABCDE"]);
+    expect(merged[0].serial).toBe(usb.serial);
+    expect(merged[0].serials).toHaveLength(2);
+  });
+
+  it("keeps different phones apart", () => {
+    const other = { serial: "192.168.1.21:5555", state: "device", model: "Pixel 8" };
+    expect(mergeDevices([wifi, other], ["R5CT30ABCDE", "R5CT99ZZZZZ"])).toHaveLength(2);
+  });
+
+  // Merging on a guess would fuse two genuinely different phones, so a device
+  // whose hardware serial could not be read stays on its own.
+  it("does not merge when the hardware serial is unknown", () => {
+    expect(mergeDevices([wifi, mdns], [null, null])).toHaveLength(2);
+  });
+
+  it("reports the phone as usable if any transport is", () => {
+    const stale = { ...wifi, state: "offline" };
+    const merged = mergeDevices([stale, usb], ["R5CT30ABCDE", "R5CT30ABCDE"]);
+    expect(merged[0].state).toBe("device");
+  });
+
+  it("keeps a model name contributed by any transport", () => {
+    const bare = { serial: "192.168.1.20:5555", state: "device", model: "" };
+    expect(mergeDevices([bare, usb], ["R5CT30ABCDE", "R5CT30ABCDE"])[0].model).toBe("Pixel 7");
+  });
+});
+
+describe("redactSecret", () => {
+  // adb reports a failure by echoing the command that produced it, so a failed
+  // `adb pair` puts the pairing password in the log panel.
+  it("masks the pairing password out of an adb error", () => {
+    const detail =
+      "adb pair 10.220.54.106:36919 866e39523fbc: error: protocol fault (couldn't read status message)";
+    const out = redactSecret(detail, "866e39523fbc");
+    expect(out).not.toContain("866e39523fbc");
+    expect(out).toContain("******");
+    expect(out).toContain("10.220.54.106:36919");
+  });
+
+  it("masks every occurrence", () => {
+    expect(redactSecret("a secret b secret", "secret")).toBe("a ****** b ******");
+  });
+
+  it("passes the text through when there is no secret", () => {
+    expect(redactSecret("adb devices: no error")).toBe("adb devices: no error");
   });
 });

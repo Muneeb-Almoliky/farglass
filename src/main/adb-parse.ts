@@ -1,7 +1,7 @@
 // Parsers for adb's text output. Kept free of electron and node:child_process
 // imports so they can be unit tested on their own.
 
-import type { Device } from "../shared/ipc";
+import { isNetworkSerial, type Device } from "../shared/ipc";
 
 export interface MdnsService {
   name: string;
@@ -9,16 +9,31 @@ export interface MdnsService {
   address: string;
 }
 
+// One line of `adb devices -l`, before transports of the same phone are merged.
+export interface RawDevice {
+  serial: string;
+  state: string;
+  model: string;
+}
+
+// adb failures are reported with the command line that produced them, and for
+// `adb pair` that line contains the pairing password. The log panel is visible
+// on screen and gets pasted into bug reports, so the secret is masked out of
+// both the echoed command and anything adb printed.
+export function redactSecret(text: string, secret?: string): string {
+  return secret ? text.split(secret).join("******") : text;
+}
+
 // `adb devices -l` prints a header line, then one line per device:
 //   R5CT30ABCDE  device  product:x model:Pixel_7 device:panther transport_id:3
-export function parseDevices(stdout: string): Device[] {
+export function parseDevices(stdout: string): RawDevice[] {
   const lines = stdout.split(/\r?\n/);
   // The header is not reliably the first line: adb prints "* daemon not
   // running; starting now at tcp:5037" ahead of it when it has to start the
   // server, so find the header instead of skipping a fixed number of lines.
   const header = lines.findIndex((l) => l.trim().startsWith("List of devices attached"));
 
-  const devices: Device[] = [];
+  const devices: RawDevice[] = [];
   for (const line of lines.slice(header + 1)) {
     const parts = line.trim().split(/\s+/);
     if (parts.length < 2) continue;
@@ -28,6 +43,30 @@ export function parseDevices(stdout: string): Device[] {
     devices.push({ serial, state, model: model.replace(/_/g, " ") });
   }
   return devices;
+}
+
+// Collapses the rows that are the same physical phone reached over different
+// transports. `ids[i]` is the hardware serial behind `raw[i]`, or null when it
+// could not be read (unauthorized, offline, no shell); those stay separate,
+// since guessing would merge two genuinely different phones.
+export function mergeDevices(raw: RawDevice[], ids: (string | null)[]): Device[] {
+  const groups = new Map<string, RawDevice[]>();
+  raw.forEach((device, i) => {
+    const id = ids[i];
+    const key = id ? `hw:${id}` : `transport:${device.serial}`;
+    const group = groups.get(key);
+    if (group) group.push(device);
+    else groups.set(key, [device]);
+  });
+
+  return [...groups.values()].map((group) => ({
+    serial: (group.find((d) => !isNetworkSerial(d.serial)) ?? group[0]).serial,
+    serials: group.map((d) => d.serial),
+    // One transport being usable is enough; a stale one alongside it shouldn't
+    // make the phone look unusable.
+    state: group.find((d) => d.state === "device")?.state ?? group[0].state,
+    model: group.find((d) => d.model)?.model ?? "",
+  }));
 }
 
 // `adb mdns services` prints:

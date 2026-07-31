@@ -62,9 +62,8 @@ describe("Scheduler", () => {
     expect(s.target).toBeCloseTo(0.12, 2);
   });
 
-  // The reason the audio kept cutting out on Wi-Fi: a fixed 120ms lead is
-  // narrower than the link's jitter, so it starved over and over. The buffer
-  // has to grow itself out of that.
+  // Why the audio kept cutting out on Wi-Fi: a fixed 120ms lead is narrower
+  // than the link's jitter, so it starved over and over.
   it("grows the lead when the stream keeps starving", () => {
     const s = new Scheduler();
     const before = s.target;
@@ -77,6 +76,20 @@ describe("Scheduler", () => {
     const s = new Scheduler();
     for (let i = 0; i < 100; i++) s.plan(10 + i, 0);
     expect(s.target).toBeLessThanOrEqual(0.4);
+  });
+
+  // The lead has to outlast the gap between stalls. Decaying faster than they
+  // recur means it sits at the minimum every time one lands, starves, and
+  // never grows into a buffer that would have covered them.
+  it("holds the grown lead across periodic starves", () => {
+    const s = new Scheduler();
+    let now = 10;
+    for (let i = 0; i < 4; i++) {
+      s.plan(now, 0); // the stall
+      now += 12; // healthy playback until the next one
+      s.plan(now, now + s.target);
+    }
+    expect(s.target).toBeGreaterThan(0.3);
   });
 
   it("brings the lead back down once the link is stable again", () => {
@@ -93,9 +106,20 @@ describe("Scheduler", () => {
   it("counts starves so a link that cannot keep up is visible", () => {
     const s = new Scheduler();
     expect(s.starves).toBe(0);
-    s.plan(10, 0);
+    s.plan(10, 0); // first chunk: priming, not a starve
     s.plan(11, 0);
+    s.plan(12, 0);
     expect(s.starves).toBe(2);
+  });
+
+  // The timeline is empty at the start of every session. Counting that as a
+  // starve logged a "the link is behind" warning on a link that was fine.
+  it("does not count priming an empty timeline as a starve", () => {
+    const s = new Scheduler();
+    const plan = s.plan(10, 0);
+    expect(plan.reset).toBe(true);
+    expect(s.starves).toBe(0);
+    expect(s.target).toBeCloseTo(0.12, 3);
   });
 });
 
