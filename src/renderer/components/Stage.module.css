@@ -1,0 +1,37 @@
+.stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, #171b24 0%, var(--bg) 70%);
+}
+
+/* Sized by fitCanvas() in App.tsx so the video scales to fill the stage. */
+.screen {
+  border-radius: 10px;
+  outline: none;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
+  display: none;
+  cursor: crosshair;
+}
+
+.screen.live {
+  display: block;
+}
+
+.placeholder {
+  text-align: center;
+  color: var(--dim);
+  line-height: 1.7;
+}
+
+.phoneIcon {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 14px;
+  opacity: 0.7;
+}

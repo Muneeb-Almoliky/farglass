@@ -1,0 +1,102 @@
+/* The only global stylesheet: the reset, the palette, and the bare element
+   styles for form controls. Everything with a class name lives in a
+   *.module.css next to the component that owns it. */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  /* Surfaces, darkest to lightest. Hierarchy is carried by these rather than
+     by outlines, so --border stays quiet. */
+  --bg: #111318;
+  --panel: #191c23;
+  --panel2: #20242e;
+  --panel3: #2a3040;
+
+  /* --border is the default hairline; --border-strong is only for elements
+     that have to stand out from their neighbours (focus, selection). */
+  --border: #282d3a;
+  --border-strong: #3d4459;
+
+  --text: #cdd5e0;
+  --dim: #8a94a8;
+
+  /* One colour for interaction, one for "streaming right now". A connected
+     but idle device gets no colour at all; see the status dots. */
+  --accent: #6e7fff;
+  --accent-bg: #1c1f42;
+  --live: #3ecfe0;
+
+  /* Reserved for states that need the user to do something. */
+  --amber: #f5b342;
+  --red: #f26d6d;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  overflow: hidden;
+  user-select: none;
+}
+
+button {
+  background: var(--panel2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+button:hover {
+  background: var(--panel3);
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button:disabled:hover {
+  background: var(--panel2);
+  border-color: var(--border);
+}
+
+button svg {
+  display: block;
+}
+
+input,
+select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-size: 12px;
+  width: 100%;
+  outline: none;
+}
+
+input:hover,
+select:hover {
+  border-color: var(--border-strong);
+}
+
+input:focus,
+select:focus {
+  border-color: var(--accent);
+}

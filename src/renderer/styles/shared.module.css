@@ -1,0 +1,39 @@
+/* Small presentational classes used by more than one component. */
+
+.mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+.wide {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.row + .row {
+  margin-top: 8px;
+}
+
+.row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--dim);
+  flex: 1;
+}
+
+.hint {
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.5;
+}

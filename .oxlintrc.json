@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "react-hooks", "import"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "env": {
+    "browser": true,
+    "node": true,
+    "es2022": true
+  },
+  "ignorePatterns": ["out", "release", "vendor", "node_modules"],
+  "rules": {
+    "react-hooks/exhaustive-deps": "error",
+    "react-hooks/rules-of-hooks": "error",
+    "no-console": "off",
+    // tsconfig uses jsx: "react-jsx", so React is never named in a component.
+    "react/react-in-jsx-scope": "off",
+    // ScrcpySession and QrPairing merge a class with an interface on purpose,
+    // to give EventEmitter's on/once/emit typed event names.
+    "typescript/no-unsafe-declaration-merging": "off",
+    // `import "./style.css"` is a side-effect import by design.
+    "import/no-unassigned-import": "off"
+  },
+  "overrides": [
+    {
+      "files": ["src/main/**", "src/preload/**", "scripts/**", "*.config.ts"],
+      "env": { "browser": false, "node": true }
+    }
+  ]
+}
