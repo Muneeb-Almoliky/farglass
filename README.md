@@ -6,6 +6,8 @@ and keyboard. An Electron desktop client built on
 scrcpy, which does the screen capture and input injection. Nothing needs to be
 installed on the phone and it does not need root.
 
+<img src="docs/hero.png" width="900" alt="Farglass mirroring an Android phone, with the device sidebar on the left and the control toolbar along the bottom">
+
 ## Requirements
 
 - Node.js 18+ (uses global `fetch` in the setup script)
@@ -56,6 +58,8 @@ Two ways:
   screen, or type in the pairing code it shows. Discovery runs over mDNS, the
   same mechanism Android Studio uses, so both machines have to be on the same
   network. A VPN on the laptop will usually break it.
+
+<img src="docs/pairing.png" width="620" alt="The pair-wirelessly dialog, with a QR code on one side and a pairing-code form on the other">
 
 ## Controls
 
